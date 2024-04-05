@@ -52,6 +52,17 @@ services:
       - --uv
       - --forge-ref-a1111-home
       - /data
+    volumes:
+      - cache:/.cache
+      - repositories:/app/repositories
+      - local:/home/user/.local
+      - ./data:/data
+      # I put these in HDD
+      - /mnt/data/AI/SD/data/models:/data/models
+      - /mnt/data/AI/SD/data/output:/data/output
+      # And put sd models under repo SSD
+      - ./data/models/Stable-diffusion:/data/models/Stable-diffusion
+      - ./data/models/text_encoder:/data/models/text_encoder
 
 volumes:
   cache:
