@@ -1,6 +1,6 @@
 #!/bin/sh
 
-UID="$(id -u)"
+USER="user"
 
 ln_scripts() {
     echo "Linking scripts..."
@@ -60,12 +60,12 @@ ln_scripts
 create_ui_config
 data_dir_fallback
 
-uv venv --system-site-packages "/home/$UID/.local"
-. "/home/$UID/.local/bin/activate"
+uv venv --system-site-packages "/home/$USER/.local"
+. "/home/$USER/.local/bin/activate"
 
 install_requirements
 
-chmod -R g=u /home/"$UID"
+chmod -R g=u /home/"$USER"
 
 trap handle_sigint INT
 
