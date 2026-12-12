@@ -10,6 +10,10 @@ inputs:
     description: Path to the Dockerfile to use for building the image
     required: false
     default: ./Dockerfile
+  cache-scope:
+    description: Registry cache tag suffix; jobs whose Dockerfiles share no layers must use different scopes
+    required: false
+    default: cache
 
 runs:
   using: composite
@@ -85,8 +89,8 @@ runs:
           SKIP_REQUIREMENTS_INSTALL=true
         platforms: linux/amd64
         # Cache to registry instead of gha to avoid the capacity limit.
-        cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/stable-diffusion-webui:cache
-        cache-to: type=registry,ref=ghcr.io/${{ github.repository_owner }}/stable-diffusion-webui:cache,mode=max
+        cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/stable-diffusion-webui:${{ inputs.cache-scope }}
+        cache-to: type=registry,ref=ghcr.io/${{ github.repository_owner }}/stable-diffusion-webui:${{ inputs.cache-scope }},mode=max
         sbom: true
         provenance: true
 
@@ -111,8 +115,8 @@ runs:
           RELEASE=${{ github.run_number }}
         platforms: linux/amd64
         # Cache to registry instead of gha to avoid the capacity limit.
-        cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/stable-diffusion-webui:cache
-        cache-to: type=registry,ref=ghcr.io/${{ github.repository_owner }}/stable-diffusion-webui:cache,mode=max
+        cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/stable-diffusion-webui:${{ inputs.cache-scope }}
+        cache-to: type=registry,ref=ghcr.io/${{ github.repository_owner }}/stable-diffusion-webui:${{ inputs.cache-scope }},mode=max
         sbom: true
         provenance: true
 

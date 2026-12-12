@@ -112,3 +112,4 @@ jobs:
         with:
           tag: forge-neo
           dockerfile: ./forge-neo.Dockerfile
+          cache-scope: cache-forge-neo
