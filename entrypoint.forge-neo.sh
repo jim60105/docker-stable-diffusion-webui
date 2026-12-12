@@ -34,10 +34,10 @@ install_requirements() {
         echo "Installing torch and related packages... (This will only run once and might take some time)"
         uv pip install -U \
             -r requirements.txt \
-            setuptools==69.5.1 \
+            setuptools \
             wheel \
-            torch==2.10.0 torchvision \
-            xformers==0.0.35
+            torch==2.15.0+cu134 torchvision==0.29.2+cu134 \
+            xformers==0.0.36 mslk==1.4.0+cu134
     fi
 }
 

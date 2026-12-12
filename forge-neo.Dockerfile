@@ -14,7 +14,7 @@ ARG SKIP_REQUIREMENTS_INSTALL=
 ########################################
 # Base stage
 ########################################
-FROM docker.io/library/python:3.13-slim-bookworm AS base
+FROM docker.io/library/python:3.13-slim-trixie AS base
 
 # RUN mount cache for multi-arch: https://github.com/docker/buildx/issues/549#issuecomment-1788297892
 ARG TARGETARCH
@@ -29,7 +29,7 @@ RUN --mount=type=cache,id=apt-$TARGETARCH$TARGETVARIANT,sharing=locked,target=/v
     apt-get update && apt-get install -y --no-install-recommends \
     # Install Pillow dependencies explicitly
     # https://pillow.readthedocs.io/en/stable/installation/building-from-source.html
-    libjpeg62-turbo-dev libwebp-dev zlib1g-dev \
+    libjpeg62-turbo-dev libwebp-dev libavif-dev zlib1g-dev \
     libgl1 libglib2.0-0 libgoogle-perftools-dev \
     git libglfw3-dev libgles2-mesa-dev pkg-config libcairo2 build-essential
 
@@ -38,7 +38,8 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
 ENV UV_LINK_MODE=copy
 ENV UV_PYTHON_DOWNLOADS=0
-ENV UV_TORCH_BACKEND=cu130
+ENV UV_INDEX=https://download.pytorch.org/whl/cu134
+ENV UV_INDEX_STRATEGY=unsafe-best-match
 
 ########################################
 # Build stage
@@ -61,19 +62,25 @@ ENV VIRTUAL_ENV=/venv
 
 RUN --mount=type=cache,id=uv-$TARGETARCH$TARGETVARIANT,sharing=locked,target=/root/.cache/uv \
     uv venv --system-site-packages /venv && \
-    uv pip install -U --force-reinstall setuptools==69.5.1 wheel
+    uv pip install -U --force-reinstall setuptools wheel
 
 # Install big packages
 # hadolint ignore=SC2102
 RUN --mount=type=cache,id=uv-$TARGETARCH$TARGETVARIANT,sharing=locked,target=/root/.cache/uv \
     uv pip install \
-    setuptools==69.5.1 \
-    torch==2.10.0 torchvision \
-    xformers==0.0.35
+    torch==2.15.0+cu134 torchvision==0.29.2+cu134 \
+    xformers==0.0.36 mslk==1.4.0+cu134
 
 # Install requirements
+# `UV_INDEX` (torch index) is considered before PyPI, which hides the exact
+# versions pinned by forge-classic; let uv match across both indexes.
+# Gradio is not in forge-classic's requirements.txt and would otherwise be
+# installed on the first startup; install it here instead. Its `pillow<11`
+# dependency is then restored to forge-classic's pinned Pillow by the
+# requirements install that follows.
 RUN --mount=type=cache,id=uv-$TARGETARCH$TARGETVARIANT,sharing=locked,target=/root/.cache/uv \
     --mount=source=stable-diffusion-webui/requirements.txt,target=requirements.txt \
+    uv pip install gradio==4.40.0 gradio_rangeslider==0.0.8 && \
     uv pip install -r requirements.txt clip-anytorch hf_xet
 
 # Select the build stage by the build argument
@@ -93,8 +100,8 @@ RUN ln -s /usr/lib/x86_64-linux-gnu/libnvinfer.so /usr/lib/x86_64-linux-gnu/libn
 
 # Create user
 ARG UID
-RUN groupadd -g $UID $UID && \
-    useradd -l -u $UID -g $UID -m -s /bin/sh -N $UID
+RUN groupadd -g $UID user && \
+    useradd -l -u $UID -g $UID -m -s /bin/sh -N user
 
 ARG CACHE_HOME
 ARG TORCH_HOME
@@ -113,17 +120,17 @@ RUN install -d -m 775 -o $UID -g 0 ${CACHE_HOME} && \
     # For arbitrary uid support
     install -d -m 775 -o $UID -g 0 /.local && \
     install -d -m 775 -o $UID -g 0 /.config && \
-    chown -R $UID:0 /home/$UID && chmod -R g=u /home/$UID
+    chown -R $UID:0 /home/user && chmod -R g=u /home/user
 
 # curl for healthcheck
 COPY --link --from=ghcr.io/tarampampam/curl:8.16.0 /bin/curl /usr/local/bin/
 
 # ffmpeg
-COPY --link --from=ghcr.io/jim60105/static-ffmpeg-upx:8.0.1 /ffmpeg /usr/local/bin/
-COPY --link --from=ghcr.io/jim60105/static-ffmpeg-upx:8.0.1 /ffprobe /usr/local/bin/
+COPY --link --from=ghcr.io/jim60105/static-ffmpeg-upx:9.1-1 /ffmpeg /usr/local/bin/
+COPY --link --from=ghcr.io/jim60105/static-ffmpeg-upx:9.1-1 /ffprobe /usr/local/bin/
 
 # dumb-init
-COPY --link --from=ghcr.io/jim60105/static-ffmpeg-upx:8.0.1 /dumb-init /usr/bin/
+COPY --link --from=ghcr.io/jim60105/static-ffmpeg-upx:9.1-1 /dumb-init /usr/bin/
 
 # Copy licenses (OpenShift Policy)
 COPY --link --chown=$UID:0 --chmod=775 LICENSE /licenses/Dockerfile.LICENSE
@@ -136,7 +143,7 @@ ENV VIRTUAL_ENV=/home/$UID/.local
 ENV UV_NO_CACHE=1
 
 # Copy entrypoint
-COPY --link --chown=$UID:0 --chmod=775 entrypoint.sh /entrypoint.sh
+COPY --link --chown=$UID:0 --chmod=775 entrypoint.forge-neo.sh /entrypoint.sh
 
 # Copy dependencies and code
 COPY --link --chown=$UID:0 --chmod=775 --from=build /venv /home/$UID/.local
@@ -171,8 +178,8 @@ CMD [ "--xformers", "--api", "--allow-code" ]
 ARG VERSION
 ARG RELEASE
 LABEL name="jim60105/docker-stable-diffusion-webui" \
-    # Author for stable-diffusion-webui
-    vendor="AUTOMATIC1111" \
+    # Author for sd-webui-forge-classic
+    vendor="AUTOMATIC1111,lllyasviel,Haoming02" \
     # Dockerfile maintainer
     maintainer="jim60105" \
     # Dockerfile source repository
