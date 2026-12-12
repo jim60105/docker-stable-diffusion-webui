@@ -135,19 +135,19 @@ COPY --link --chown=$UID:0 --chmod=775 stable-diffusion-webui/LICENSE* /licenses
 COPY --link --chown=$UID:0 --chmod=775 stable-diffusion-webui/html/licenses.html /licenses/stable-diffusion-webui-borrowed-code.LICENSE.html
 
 # Setup uv
-ENV UV_PROJECT_ENVIRONMENT=/home/$UID/.local
-ENV VIRTUAL_ENV=/home/$UID/.local
+ENV UV_PROJECT_ENVIRONMENT=/home/user/.local
+ENV VIRTUAL_ENV=/home/user/.local
 ENV UV_NO_CACHE=1
 
 # Copy entrypoint
 COPY --link --chown=$UID:0 --chmod=775 entrypoint.forge-neo.sh /entrypoint.sh
 
 # Copy dependencies and code
-COPY --link --chown=$UID:0 --chmod=775 --from=build /venv /home/$UID/.local
+COPY --link --chown=$UID:0 --chmod=775 --from=build /venv /home/user/.local
 COPY --link --chown=$UID:0 --chmod=775 stable-diffusion-webui /app
 
-ENV PATH="/app:/home/$UID/.local/bin${PATH:+:${PATH}}"
-ENV PYTHONPATH="/app:/home/$UID/.local/lib/python3.13/site-packages"
+ENV PATH="/app:/home/user/.local/bin${PATH:+:${PATH}}"
+ENV PYTHONPATH="/app:/home/user/.local/lib/python3.13/site-packages"
 ENV LD_PRELOAD=libtcmalloc.so
 
 ENV GIT_CONFIG_COUNT=1
@@ -160,7 +160,7 @@ VOLUME [ "/data", "/tmp" ]
 
 EXPOSE 7860
 
-USER $UID
+USER user
 
 STOPSIGNAL SIGINT
 
